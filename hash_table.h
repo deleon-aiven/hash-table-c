@@ -11,6 +11,7 @@ typedef struct {
 typedef struct {
     int size;        /* number of slots (M in CPS305 notation) */
     int count;       /* number of items currently stored */
+    int used; /*items + tombstones */
     ht_item **items; /* array of size `size`, each entry NULL or an ht_item* */
 } ht_hash_table;
 

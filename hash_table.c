@@ -75,6 +75,7 @@ static ht_hash_table *ht_new_sized(int size){
         if(ht == NULL){ return NULL;}
 
         ht->count = 0;
+	ht->used = 0;
         ht->size = next_prime(size);
 
         ht->items = calloc(ht->size, sizeof(ht_item *));
@@ -118,7 +119,7 @@ static int ht_hash(int slotcount, const char *key, int base){
 	long slot = 0;
 	long basepower = 1;
 	for(int i = strlen(key) - 1; i >= 0; i --){
-		slot += key[i] * basepower;
+		slot += (unsigned char)key[i] * basepower;
                 slot = slot % slotcount;
                 basepower = (basepower * base) % slotcount;
 	}
@@ -161,7 +162,8 @@ static void ht_resize(ht_hash_table *ht, int size){
 
 
         ht->size = tempsize;
-        ht->count = tempcount;
+	ht->count = tempcount;
+        ht->used = tempcount;
         ht->items = temparray;
 
         ht_del_hash_table(ht2);
@@ -170,28 +172,34 @@ static void ht_resize(ht_hash_table *ht, int size){
 
 void ht_insert(ht_hash_table *ht, const char *key, const char *value){
 
-	if( ((ht->count * 100) / ht->size) > 70){
-		ht_resize(ht, ht->size * 2);
-	}
+	if ((ht->used * 100) / ht->size > 70) {
+                if ((ht->count * 100) / ht->size > 35)
+                        ht_resize(ht, ht->size * 2);
+                else
+                        ht_resize(ht, ht->size);   /* same size, clears tombstones */
+        }
 
-	ht_item *item = ht_new_item(key, value);
-	if(NULL == item){ return;}
-	int i = 0;
-	int slot = ht_get_hash(ht->size, key, i);
-	while(ht->items[slot] != NULL && ht->items[slot] != &HT_DELETED_ITEM && strcmp(ht->items[slot]->key, key) != 0){
-		i++;
-		slot = ht_get_hash(ht->size, key, i);
-	}
+        ht_item *item = ht_new_item(key, value);
+        if(NULL == item){ return;}
+        int i = 0;
+        int slot = ht_get_hash(ht->size, key, i);
+        while(ht->items[slot] != NULL && ht->items[slot] != &HT_DELETED_ITEM && strcmp(ht->items[slot]->key, key) != 0){
+                i++;
+                slot = ht_get_hash(ht->size, key, i);
+        }
 
-	if(ht->items[slot] == NULL || ht->items[slot] == &HT_DELETED_ITEM){
-		ht->items[slot] = item;
-		ht->count += 1;
-	} else{
-		ht_del_item(ht->items[slot]);
-		ht->items[slot] = item;
-	}
+        if(ht->items[slot] == NULL || ht->items[slot] == &HT_DELETED_ITEM){
+                if (ht->items[slot] == NULL) ht->used += 1;   /* new slot, not a reused tombstone */
+                ht->items[slot] = item;
+                ht->count += 1;
+        } else{
+                ht_del_item(ht->items[slot]);
+                ht->items[slot] = item;
+        }
 
 }
+
+
 
 char *ht_search(ht_hash_table *ht, const char *key) {
 

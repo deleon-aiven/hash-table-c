@@ -143,7 +143,21 @@ int main(void) {
     check(ht_search(big, "k995") != NULL, "resize: remaining keys still found");
     ht_del_hash_table(big);
 
- printf("\n%d failure(s)\n", failures);
+
+  /* ---- Tombstone build-up ---- */
+    ht_hash_table *ch = ht_new();
+    char ck[16];
+    for (int i = 0; i < 2000; i++) {
+        sprintf(ck, "c%d", i);
+        ht_insert(ch, ck, "v");
+        ht_delete(ch, ck);
+    }
+    check(ht_search(ch, "nope") == NULL, "churn: missing key search ends");
+    ht_del_hash_table(ch);
+
+
+
+	printf("\n%d failure(s)\n", failures);
 
 
 
